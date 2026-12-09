@@ -22,3 +22,7 @@ Keep upstream module names and Kotlin packages intact where practical. Keep GPL-
 - Audit and disable upstream release/publish workflows for downstream releases. Add dedicated build-only workflow, then owner-signed APK release after tests.
 
 No APK has been built or tested by this first commit. Android manifest restrictions are defense in depth, not proof all unwanted code is unreachable.
+
+## Build
+
+The dedicated AutoAndroid APK workflow runs on pushes to this branch. Artifacts are experimental until the release checklist passes.
