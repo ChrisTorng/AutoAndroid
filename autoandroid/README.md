@@ -1,0 +1,23 @@
+# AutoAndroid — downstream customization
+
+**Status: experimental, not approved for installation.** The upstream main branch remains untouched. The autoandroid branch is the downstream integration branch; do not release an APK until the checklist passes.
+
+## Upstream sync
+Keep upstream module names and Kotlin packages intact where practical. Keep GPL-3.0 license, history and attribution. Use small focused patches, prefer independent AutoAndroid policy/adapter modules and Gradle resource overlays where possible. Do not copy entire upstream classes just to alter one setting. Sync main from gkd-kit/gkd, merge main into autoandroid on a review branch, run build and security regression tests, then merge. Never auto-publish upstream builds or reuse upstream signing keys.
+
+## Current first-pass restrictions
+- Separate application ID: tw.idv.christorng.autoandroid.
+- English Android UI policy and English launcher label; remaining language picker and Compose localization assets need cleanup.
+- Remove INTERNET permission in merged Android manifest; deny Android automatic backup; make external backup and URI entry activities private.
+- Disable declared screenshot, debug HTTP and external snapshot services and their tiles. Internal call sites and menus still need cleanup and testing.
+- Make status, debug and exposed snapshot services non-exported. Do not expose new external automation APIs.
+
+## Before release
+- Replace upstream branding, icons, URI schemes and any hard-coded component identifiers with independent identifiers; preserve legal attribution. Audit standard accessibility service identity and settings without attempting to hide the service from Android or security tools.
+- Remove unsupported snapshot, remote subscription, upload, external start, privileged shell/root and Shizuku paths at the capability boundary as well as UI. Verify internal screenshot callbacks cannot run and no external callers can trigger actions. Keep transient accessibility tree inspection for local rule authoring, without persistent snapshots.
+- Separate rule and backup formats with an explicit AutoAndroid schema discriminator and version, reject unmarked upstream imports at every ingress. Only user-authored, local, explicitly enabled rules; no default subscriptions or URL auto-updates. Keep internal selector engine where useful. Scope rules to selected apps and require explicit user consent.
+- Remove or gate upstream update/documentation/feedback links and all remote app and rule loaders, and audit library manifests and native code. Remove privileged permissions and unneeded dependencies after call-site audit.
+- Provide independent signing (owner-maintained keys, not committed); verify APK manifest, signing, no network, no exported control interface, local-rule operation, English UI and upgrade isolation. Test on Android 16 with accessibility permissions visibly granted by the owner.
+- Audit and disable upstream release/publish workflows for downstream releases. Add dedicated build-only workflow, then owner-signed APK release after tests.
+
+No APK has been built or tested by this first commit. Android manifest restrictions are defense in depth, not proof all unwanted code is unreachable.

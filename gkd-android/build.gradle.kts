@@ -22,12 +22,12 @@ plugins {
 android {
     namespace = "li.gkd.android"
     defaultConfig {
-        applicationId = "li.songe.gkd"
+        applicationId = "tw.idv.christorng.autoandroid"
         versionCode = rootProject.extra["gkdVersionCode"] as Int
         versionName = rootProject.extra["gkdVersionName"] as String
 
         androidResources {
-            localeFilters += listOf("zh", "en")
+            localeFilters += listOf("en")
         }
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
@@ -143,7 +143,7 @@ if (buildProperty("GKD_RENAME_PACKAGE_FLAG").isPresent) {
     androidComponents.onVariants { variant ->
         variant.outputs.onEach { output ->
             output as VariantOutputImpl
-            output.outputFileName = "gkd-v${output.versionName.get()}.apk"
+            output.outputFileName = "autoandroid-v${output.versionName.get()}.apk"
         }
     }
 }

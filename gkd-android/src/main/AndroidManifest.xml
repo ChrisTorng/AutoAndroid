@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="ProtectedPermissions,PackageVisibilityPolicy,QueryAllPackagesPermission,ForegroundServicesPolicy">
 
-    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -24,7 +24,7 @@
 
     <application
         android:name="li.gkd.app.App"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locale_config"
@@ -75,7 +75,7 @@
         </activity>
         <activity
             android:name="li.gkd.app.entry.OpenSchemeActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/TransparentTheme">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -88,7 +88,7 @@
         </activity>
         <activity
             android:name="li.gkd.app.entry.OpenFileActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/TransparentTheme">
             <intent-filter android:label="@string/import_backup">
                 <action android:name="android.intent.action.VIEW" />
@@ -180,11 +180,12 @@
 
         <service
             android:name="li.gkd.app.service.ScreenshotService"
+            android:enabled="false"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
         <service
             android:name="li.gkd.app.service.StatusService"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -192,7 +193,8 @@
         </service>
         <service
             android:name="li.gkd.app.service.DebugService"
-            android:exported="true"
+            android:enabled="false"
+            android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -200,6 +202,7 @@
         </service>
         <service
             android:name="li.gkd.app.service.ButtonService"
+            android:enabled="false"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -233,7 +236,8 @@
         </service>
         <service
             android:name="li.gkd.app.service.ExposeService"
-            android:exported="true"
+            android:enabled="false"
+            android:exported="false"
             android:foregroundServiceType="specialUse"
             tools:ignore="ExportedService">
             <property
@@ -260,6 +264,7 @@
         </service>
         <service
             android:name="li.gkd.app.service.SnapshotTileService"
+            android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_capture"
             android:label="@string/capture_snapshot"
@@ -273,6 +278,7 @@
         </service>
         <service
             android:name="li.gkd.app.service.HttpTileService"
+            android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_http"
             android:label="@string/debug_service"
@@ -290,6 +296,7 @@
         </service>
         <service
             android:name="li.gkd.app.service.ButtonTileService"
+            android:enabled="false"
             android:exported="true"
             android:icon="@drawable/ic_radio_button"
             android:label="@string/snapshot_button"
