@@ -23,7 +23,7 @@ class FileSubscriptionFiles(
                 )
         val subscription =
             try {
-                RawSubscriptionParser.parse(bytes.decodeToString(), json5 = false)
+                AutoAndroidRuleFormat.decode(bytes.decodeToString())
             } catch (e: SubscriptionParseException) {
                 throw SubscriptionException(
                     SubscriptionFailureReason.SubscriptionFileParseFailed,
@@ -54,7 +54,7 @@ class FileSubscriptionFiles(
     override fun write(subscription: RawSubscription) =
         writeBytes(
             subscription.id,
-            SubscriptionJson.json.encodeToString(subscription).encodeToByteArray(),
+            AutoAndroidRuleFormat.encode(subscription).encodeToByteArray(),
         )
 
     override fun restore(id: Long, bytes: ByteArray?) {

@@ -406,6 +406,9 @@ object SubscriptionRepository {
         onStage: suspend (SubscriptionAddStage) -> Unit = {},
     ): SubscriptionResult =
         withContext(Dispatchers.IO) {
+            if (!AutoAndroidRuleFormat.remoteSubscriptionsAllowed) {
+                return@withContext SubscriptionResult.Failure(SubscriptionResult.FailureReason.Download)
+            }
             var result: SubscriptionResult = SubscriptionResult.Busy
             val acquired = updateMutex.tryWithStateLock {
                 val items = Db.subsItemDao.queryAll()
@@ -630,6 +633,11 @@ object SubscriptionRepository {
         val subscriptions = previous.subscriptions.toMutableMap()
         val errors = previous.loadErrors.toMutableMap()
         items.forEach { item ->
+            if (!AutoAndroidRuleFormat.remoteSubscriptionsAllowed && item.id != SubscriptionIds.LOCAL) {
+                subscriptions.remove(item.id)
+                errors.remove(item.id)
+                return@forEach
+            }
             try {
                 // Only initialization may create absent built-in files. Existing bytes, including
                 // Android recovery files and user names, always take precedence over defaults.
@@ -710,6 +718,7 @@ object SubscriptionRepository {
     }
 
     private suspend fun fetchUpdate(entry: UpdateEntry): RawSubscription? {
+        if (!AutoAndroidRuleFormat.remoteSubscriptionsAllowed) return null
         val item = entry.subsItem
         val current = entry.subscription
         val itemUpdateUrl = item.updateUrl ?: return null

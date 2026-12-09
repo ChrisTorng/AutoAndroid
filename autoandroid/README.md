@@ -8,6 +8,7 @@ Keep upstream module names and Kotlin packages intact where practical. Keep GPL-
 ## Current first-pass restrictions
 - Separate application ID: tw.idv.christorng.autoandroid.
 - English Android UI policy and English launcher label; remaining language picker and Compose localization assets need cleanup.
+- Independent persisted rule envelope (AutoAndroid.RuleSet v1) and required backup archive marker (AutoAndroid.Backup/1); reject standard upstream persisted rule files and unmarked archives. Remote subscription add/update and non-local subscription activation are blocked at repository boundaries. The upstream selector parser is preserved for local editing; pasted individual rule snippets are not yet isolated.
 - Remove INTERNET permission in merged Android manifest; deny Android automatic backup; make external backup and URI entry activities private.
 - Disable declared screenshot, debug HTTP and external snapshot services and their tiles. Internal call sites and menus still need cleanup and testing.
 - Make status, debug and exposed snapshot services non-exported. Do not expose new external automation APIs.
@@ -15,7 +16,7 @@ Keep upstream module names and Kotlin packages intact where practical. Keep GPL-
 ## Before release
 - Replace upstream branding, icons, URI schemes and any hard-coded component identifiers with independent identifiers; preserve legal attribution. Audit standard accessibility service identity and settings without attempting to hide the service from Android or security tools.
 - Remove unsupported snapshot, remote subscription, upload, external start, privileged shell/root and Shizuku paths at the capability boundary as well as UI. Verify internal screenshot callbacks cannot run and no external callers can trigger actions. Keep transient accessibility tree inspection for local rule authoring, without persistent snapshots.
-- Separate rule and backup formats with an explicit AutoAndroid schema discriminator and version, reject unmarked upstream imports at every ingress. Only user-authored, local, explicitly enabled rules; no default subscriptions or URL auto-updates. Keep internal selector engine where useful. Scope rules to selected apps and require explicit user consent.
+- Verify rule and backup schema isolation at every ingress, including local editor snippets, desktop paths, restore data, and settings; update affected integration tests and UI. Only user-authored, local, explicitly enabled rules; scope rules to selected apps and require explicit user consent.
 - Remove or gate upstream update/documentation/feedback links and all remote app and rule loaders, and audit library manifests and native code. Remove privileged permissions and unneeded dependencies after call-site audit.
 - Provide independent signing (owner-maintained keys, not committed); verify APK manifest, signing, no network, no exported control interface, local-rule operation, English UI and upgrade isolation. Test on Android 16 with accessibility permissions visibly granted by the owner.
 - Audit and disable upstream release/publish workflows for downstream releases. Add dedicated build-only workflow, then owner-signed APK release after tests.

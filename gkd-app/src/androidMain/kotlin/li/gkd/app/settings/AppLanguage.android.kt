@@ -15,23 +15,8 @@ import priv.kit.ui.PrivilegeUi
 
 /** System settings can change while the application process is stopped. */
 fun syncSystemLanguage() {
-    if (Build.VERSION.SDK_INT >= 33) {
-        val languageTag = "en"
-        // This is installation metadata, not a preference: it must not travel with backups.
-        val migrationMarker = app.noBackupFilesDir.resolve("app-language-synced")
-        if (!migrationMarker.exists()) {
-            val storedLanguage = SettingsRepository.settings.value.languageTag
-            if (languageTag == null && storedLanguage != null) {
-                applyAppLanguage(storedLanguage)
-                migrationMarker.createNewFile()
-                return
-            }
-            migrationMarker.createNewFile()
-        }
-        if (SettingsRepository.settings.value.languageTag != languageTag) {
-            SettingsRepository.updateSettings { it.copy(languageTag = languageTag) }
-            return
-        }
+    if (SettingsRepository.settings.value.languageTag != "en") {
+        SettingsRepository.updateSettings { it.copy(languageTag = "en") }
     }
     applyAppLanguage("en")
 }

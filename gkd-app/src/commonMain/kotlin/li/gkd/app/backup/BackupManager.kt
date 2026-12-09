@@ -17,8 +17,8 @@ import li.gkd.app.storage.StorageMaintenance
 import li.gkd.app.storage.ZipArchive
 import li.gkd.app.storage.appStorage
 import li.gkd.app.storage.openFileSource
+import li.gkd.app.subscription.AutoAndroidRuleFormat
 import li.gkd.app.subscription.RawSubscription
-import li.gkd.app.subscription.SubscriptionJson
 import li.gkd.app.subscription.SubscriptionPersistence
 import li.gkd.app.subscription.SubscriptionRepository
 import li.gkd.db.Db
@@ -35,8 +35,8 @@ object BackupManager {
     private val storage
         get() = appStorage()
 
-    private val json
-        get() = SubscriptionJson.json
+    private const val backupFormat = "AutoAndroid.Backup/1"
+    private const val markerName = "autoandroid-format.txt"
 
     private val mutationMutex = Mutex()
 
@@ -45,6 +45,7 @@ object BackupManager {
             val tempDir = StorageMaintenance.temporaryDirectory(storage)
             try {
                 val subscriptionBackup = SubscriptionRepository.captureBackup()
+                tempDir.resolve(markerName).writeText(backupFormat)
                 tempDir.resolve("store").run {
                     mkdir()
                     SettingsRepository.exportBackupEntries().forEach { (filename, text) ->
@@ -61,13 +62,13 @@ object BackupManager {
                 tempDir.resolve("subscription").run {
                     mkdir()
                     subscriptionBackup.subscriptions.forEach { subs ->
-                        resolve("${subs.id}.json").writeText(json.encodeToString(subs))
+                        resolve("${subs.id}.json").writeText(AutoAndroidRuleFormat.encode(subs))
                     }
                 }
                 val file =
                     ExportFileNames.reserve(
                         storage.sharedCache,
-                        "gkd-backup-${ExportFileNames.timestamp(System.currentTimeMillis())}",
+                        "autoandroid-backup-${ExportFileNames.timestamp(System.currentTimeMillis())}",
                         "zip",
                     )
                 try {
@@ -130,6 +131,12 @@ object BackupManager {
 
     private suspend fun prepareBackup(unzipDir: File): PreparedBackup =
         withContext(Dispatchers.IO) {
+            val marker = unzipDir.resolve(markerName)
+            if (!marker.isFile || marker.length() != backupFormat.toByteArray().size.toLong() ||
+                marker.readText() != backupFormat
+            ) {
+                throw StorageException(BackupIssue.InvalidArchive)
+            }
             val dbFile = unzipDir.resolve("db.json")
             val dbData =
                 if (dbFile.exists() && dbFile.isFile) {
@@ -162,7 +169,7 @@ object BackupManager {
                                     )
                             val text = file.readText()
                             withContext(Dispatchers.Default) {
-                                    json.decodeFromString<RawSubscription>(text)
+                                    AutoAndroidRuleFormat.decode(text)
                                 }
                                 .also { subscription ->
                                     if (subscription.id != fileId) {
