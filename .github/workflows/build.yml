@@ -20,16 +20,6 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Install Android SDK
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$sdkmanager" ]]; then
-            sdkmanager=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
-          fi
-          test -x "$sdkmanager"
-          "$sdkmanager" "platforms;android-37" "build-tools;37.0.0"
       - name: Prepare independent signing
         env:
           KEYSTORE_BASE64: ${{ secrets.AUTOANDROID_KEYSTORE_BASE64 }}
@@ -71,6 +61,9 @@ jobs:
           test "${#apks[@]}" -eq 1
           cp "${apks[0]}" dist/AutoAndroid-experimental.apk
           tools="$ANDROID_HOME/build-tools/37.0.0"
+          if [[ ! -x "$tools/aapt" ]]; then
+            tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)")
+          fi
           "$tools/apksigner" verify --print-certs dist/AutoAndroid-experimental.apk | tee dist/signature.txt
           "$tools/aapt" dump badging dist/AutoAndroid-experimental.apk > dist/badging.txt
           "$tools/aapt" dump permissions dist/AutoAndroid-experimental.apk > dist/permissions.txt
