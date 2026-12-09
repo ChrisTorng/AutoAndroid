@@ -1,95 +1,84 @@
-name: build
+name: AutoAndroid APK
 
 on:
+  push:
+    branches: [autoandroid]
   workflow_dispatch:
 
-  push:
-    branches:
-      - '**'
-    paths-ignore:
-      - 'LICENSE'
-      - '*.md'
-      - '.github/**'
+permissions:
+  contents: read
 
 jobs:
-  build-android:
+  apk:
+    if: github.ref == 'refs/heads/autoandroid'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-java@v6
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '21'
-
       - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
-
-      - name: write gkd keystore
-        run: echo ${{ secrets.GKD_STORE_FILE_BASE64 }} | base64 --decode > ${{ github.workspace }}/gkd.jks
-
-      - run: ./gradlew :gkd-android:assembleGkdRelease
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Prepare independent signing
         env:
-          GKD_GITHUB_COOKIE: ${{ secrets.GKD_GITHUB_COOKIE }}
-          GKD_SERVER_TOKEN: ${{ secrets.GKD_SERVER_TOKEN }}
-          GKD_STORE_FILE: ${{ github.workspace }}/gkd.jks
-          GKD_STORE_PASSWORD: ${{ secrets.GKD_STORE_PASSWORD }}
-          GKD_KEY_ALIAS: ${{ secrets.GKD_KEY_ALIAS }}
-          GKD_KEY_PASSWORD: ${{ secrets.GKD_KEY_PASSWORD }}
-          GKD_RENAME_PACKAGE_FLAG: "1"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          archive: false
-          path: gkd-android/build/outputs/apk/gkd/release/*.apk
-
-      - name: derive outputs artifact name from APK
-        id: outputs-artifact
+          KEYSTORE_BASE64: ${{ secrets.AUTOANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.AUTOANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AUTOANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.AUTOANDROID_KEY_PASSWORD }}
         shell: bash
         run: |
-          apk_files=(gkd-android/build/outputs/apk/gkd/release/gkd-v*.apk)
-          [[ ${#apk_files[@]} -eq 1 && -f "${apk_files[0]}" ]]
-          apk_name=$(basename "${apk_files[0]}" .apk)
-          echo "name=${apk_name}.outputs" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.outputs-artifact.outputs.name }}
-          path: gkd-android/build/outputs
-
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_CACHE_ENCRYPTION_KEY }}
-
-      - name: run matching regression and build Windows portable package
-        run: ./gradlew.bat :gkd-app:matchingRegression :gkd-app:packageWindowsPortable
+          set -euo pipefail
+          ks="$RUNNER_TEMP/autoandroid.jks"
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+            test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          else
+            KEYSTORE_PASSWORD=$(openssl rand -hex 24)
+            KEY_ALIAS=autoandroid-test
+            KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            echo "::add-mask::$KEYSTORE_PASSWORD"
+            keytool -genkeypair -storetype PKCS12 -keystore "$ks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=AutoAndroid Experimental"
+            echo "::warning::Ephemeral test signing key: this APK cannot upgrade a previous independently signed build."
+          fi
+          chmod 600 "$ks"
+          {
+            echo "GKD_STORE_FILE=$ks"
+            echo "GKD_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "GKD_KEY_ALIAS=$KEY_ALIAS"
+            echo "GKD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Build experimental APK
+        run: ./gradlew :gkd-android:assembleGkdRelease --no-configuration-cache
         env:
           GKD_RENAME_PACKAGE_FLAG: "1"
-
-      - name: upload matching regression report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: matching-regression
-          path: |
-            gkd-app/build/reports/tests/matchingRegression
-            gkd-app/build/test-results/matchingRegression
-          if-no-files-found: warn
-
+      - name: Verify package, permissions, and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          mapfile -t apks < <(find gkd-android/build/outputs/apk/gkd/release -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          cp "${apks[0]}" dist/AutoAndroid-experimental.apk
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          "$tools/apksigner" verify --print-certs dist/AutoAndroid-experimental.apk | tee dist/signature.txt
+          "$tools/aapt" dump badging dist/AutoAndroid-experimental.apk > dist/badging.txt
+          "$tools/aapt" dump permissions dist/AutoAndroid-experimental.apk > dist/permissions.txt
+          grep -q "package: name='tw.idv.christorng.autoandroid'" dist/badging.txt
+          if grep -q "android.permission.INTERNET" dist/permissions.txt; then
+            echo "Unexpected INTERNET permission"
+            exit 1
+          fi
+          "$tools/aapt" dump xmltree dist/AutoAndroid-experimental.apk AndroidManifest.xml > dist/manifest.txt
+          sha256sum dist/AutoAndroid-experimental.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
-          archive: false
-          include-hidden-files: true
+          name: AutoAndroid-experimental
+          path: dist/
           if-no-files-found: error
-          path: .local/desktop-packages/gkd-v*.win-*.zip
+          retention-days: 30
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/autoandroid.jks"
