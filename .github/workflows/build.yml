@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: autoandroid-signed-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   apk:
     if: github.ref == 'refs/heads/autoandroid'
@@ -20,66 +24,70 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Prepare independent signing
+      - name: Restore permanent private signing key
         env:
-          KEYSTORE_BASE64: ${{ secrets.AUTOANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.AUTOANDROID_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.AUTOANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.AUTOANDROID_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.AUTOANDROID_SIGNING_KEYSTORE_B64 }}
+          AUTOANDROID_SIGNING_PASSWORD: ${{ secrets.AUTOANDROID_SIGNING_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.AUTOANDROID_SIGNING_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
-          ks="$RUNNER_TEMP/autoandroid.jks"
-          if [[ -n "$KEYSTORE_BASE64" ]]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
-            test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
-          else
-            KEYSTORE_PASSWORD=$(openssl rand -hex 24)
-            KEY_ALIAS=autoandroid-test
-            KEY_PASSWORD="$KEYSTORE_PASSWORD"
-            echo "::add-mask::$KEYSTORE_PASSWORD"
-            keytool -genkeypair -storetype PKCS12 -keystore "$ks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=AutoAndroid Experimental"
-            echo "::warning::Ephemeral test signing key: this APK cannot upgrade a previous independently signed build."
+          if [[ -z "$KEYSTORE_B64" || -z "$AUTOANDROID_SIGNING_PASSWORD" || ! "$EXPECTED_CERT" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo "::error::Permanent signing is not configured. Run scripts/Initialize-Signing.ps1 once. No ephemeral APK will be produced."
+            exit 1
           fi
-          chmod 600 "$ks"
+          umask 077
+          KEY="$RUNNER_TEMP/autoandroid.p12"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEY"
+          LIST=$(keytool -J-Duser.language=en -J-Duser.country=US -list -v -keystore "$KEY" -storetype PKCS12 -storepass:env AUTOANDROID_SIGNING_PASSWORD)
+          mapfile -t ALIASES < <(sed -n 's/^Alias name: //p' <<< "$LIST")
+          [[ "${#ALIASES[@]}" == 1 ]] && grep -Fxq 'Entry type: PrivateKeyEntry' <<< "$LIST" || { echo "::error::Expected exactly one private-key entry"; exit 1; }
+          ALIAS="${ALIASES[0]}"
+          CERT=$(keytool -exportcert -alias "$ALIAS" -keystore "$KEY" -storetype PKCS12 -storepass:env AUTOANDROID_SIGNING_PASSWORD | sha256sum | cut -d' ' -f1)
+          [[ "$CERT" == "${EXPECTED_CERT,,}" ]] || { echo "::error::Signing certificate differs from pinned certificate"; exit 1; }
           {
-            echo "GKD_STORE_FILE=$ks"
-            echo "GKD_STORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "GKD_KEY_ALIAS=$KEY_ALIAS"
-            echo "GKD_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "GKD_STORE_FILE=$KEY"
+            echo "GKD_KEY_ALIAS=$ALIAS"
           } >> "$GITHUB_ENV"
       - name: Build experimental APK
         run: ./gradlew :gkd-android:assembleGkdRelease --no-configuration-cache
         env:
           GKD_RENAME_PACKAGE_FLAG: "1"
+          GKD_STORE_PASSWORD: ${{ secrets.AUTOANDROID_SIGNING_PASSWORD }}
+          GKD_KEY_PASSWORD: ${{ secrets.AUTOANDROID_SIGNING_PASSWORD }}
       - name: Verify package, permissions, and signature
+        env:
+          EXPECTED_CERT: ${{ vars.AUTOANDROID_SIGNING_CERT_SHA256 }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist
           mapfile -t apks < <(find gkd-android/build/outputs/apk/gkd/release -name '*.apk')
           test "${#apks[@]}" -eq 1
-          cp "${apks[0]}" dist/AutoAndroid-experimental.apk
+          cp "${apks[0]}" dist/AutoAndroid-signed.apk
           tools="$ANDROID_HOME/build-tools/37.0.0"
           if [[ ! -x "$tools/aapt" ]]; then
             tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)")
           fi
-          "$tools/apksigner" verify --print-certs dist/AutoAndroid-experimental.apk | tee dist/signature.txt
-          "$tools/aapt" dump badging dist/AutoAndroid-experimental.apk > dist/badging.txt
-          "$tools/aapt" dump permissions dist/AutoAndroid-experimental.apk > dist/permissions.txt
+          "$tools/apksigner" verify --verbose --print-certs dist/AutoAndroid-signed.apk | tee dist/signature.txt
+          CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' dist/signature.txt)
+          [[ "$CERT" == "${EXPECTED_CERT,,}" ]] || { echo "::error::APK signing certificate mismatch"; exit 1; }
+          printf '%s\n' "$CERT" > dist/SIGNING-CERT-SHA256.txt
+          "$tools/aapt" dump badging dist/AutoAndroid-signed.apk > dist/badging.txt
+          "$tools/aapt" dump permissions dist/AutoAndroid-signed.apk > dist/permissions.txt
           grep -q "package: name='tw.idv.christorng.autoandroid'" dist/badging.txt
           if grep -q "android.permission.INTERNET" dist/permissions.txt; then
             echo "Unexpected INTERNET permission"
             exit 1
           fi
-          "$tools/aapt" dump xmltree dist/AutoAndroid-experimental.apk AndroidManifest.xml > dist/manifest.txt
-          sha256sum dist/AutoAndroid-experimental.apk > dist/SHA256SUMS.txt
+          "$tools/aapt" dump xmltree dist/AutoAndroid-signed.apk AndroidManifest.xml > dist/manifest.txt
+          sha256sum dist/AutoAndroid-signed.apk > dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: AutoAndroid-experimental
+          name: AutoAndroid-signed
           path: dist/
           if-no-files-found: error
           retention-days: 30
       - name: Remove signing material
         if: always()
-        run: rm -f "$RUNNER_TEMP/autoandroid.jks"
+        run: rm -f "$RUNNER_TEMP/autoandroid.p12"

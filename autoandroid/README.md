@@ -21,8 +21,12 @@ Keep upstream module names and Kotlin packages intact where practical. Keep GPL-
 - Provide independent signing (owner-maintained keys, not committed); verify APK manifest, signing, no network, no exported control interface, local-rule operation, English UI and upgrade isolation. Test on Android 16 with accessibility permissions visibly granted by the owner.
 - Audit and disable upstream release/publish workflows for downstream releases. Add dedicated build-only workflow, then owner-signed APK release after tests.
 
-No APK has been built or tested by this first commit. Android manifest restrictions are defense in depth, not proof all unwanted code is unreachable.
+The initial experimental APK was built successfully; device testing is still pending. Android manifest restrictions are defense in depth, not proof all unwanted code is unreachable.
 
 ## Build
 
 The dedicated AutoAndroid APK workflow runs on pushes to this branch. Artifacts are experimental until the release checklist passes.
+
+## Permanent private signing
+
+Run `scripts/Initialize-Signing.ps1` once in Windows PowerShell 5.1 with GitHub CLI installed and authenticated. Adapted from My-Note-App with an independent key at `%LOCALAPPDATA%\AutoAndroidSigning\autoandroid.p12`. Back up the encrypted key and password separately. The script uploads the encrypted PKCS12 and password to Actions Secrets, pins the public certificate SHA-256 in an Actions Variable, and dispatches the build. Builds refuse missing or mismatched keys. Do not reuse MyNote's key. The first permanent-signed APK requires a one-time uninstall of the earlier ephemeral-signed APK; export needed data first. Never commit signing keys or passwords.
