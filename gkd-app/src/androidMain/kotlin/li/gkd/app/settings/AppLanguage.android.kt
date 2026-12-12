@@ -11,7 +11,6 @@ import li.gkd.app.app
 import li.gkd.app.appScope
 import li.gkd.app.notif.NotificationChannels
 import li.gkd.app.notif.NotificationDispatcher
-import priv.kit.ui.PrivilegeUi
 
 /** System settings can change while the application process is stopped. */
 fun syncSystemLanguage() {
@@ -39,7 +38,6 @@ actual fun applyAppLanguage(languageTag: String?) {
         }
         val changed = AppLanguage.locale.value != locale
         AppLanguage.applyLocale(locale)
-        PrivilegeUi.setLocale(locale)
         if (changed) {
             NotificationChannels.initialize()
             NotificationDispatcher.refreshForegroundLanguages()

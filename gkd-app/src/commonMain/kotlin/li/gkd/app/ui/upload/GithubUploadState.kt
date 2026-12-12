@@ -69,7 +69,8 @@ class GithubUploadState(
         onFinished: (() -> Unit)? = null,
     ): Boolean {
         if (
-            items.isEmpty() ||
+            !li.gkd.app.network.isNetworkRequestAllowed() ||
+                items.isEmpty() ||
                 activeRequest != null ||
                 uploadJob != null ||
                 statusFlow.value != null ||
@@ -89,7 +90,7 @@ class GithubUploadState(
     }
 
     fun editCookie() {
-        if (uploadJob == null) showCookieEditor()
+        if (li.gkd.app.network.isNetworkRequestAllowed() && uploadJob == null) showCookieEditor()
     }
 
     fun openCookieHelp() {

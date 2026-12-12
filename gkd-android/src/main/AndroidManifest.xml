@@ -4,6 +4,11 @@
     tools:ignore="ProtectedPermissions,PackageVisibilityPolicy,QueryAllPackagesPermission,ForegroundServicesPolicy">
 
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_LOOPBACK_INTERFACE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" tools:node="remove" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -17,7 +22,6 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.DUMP" />
     <uses-permission android:name="android.permission.GET_APP_OPS_STATS" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -121,10 +125,16 @@
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
+            android:enabled="false"
+            android:exported="false"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <provider
+            android:name="priv.kit.core.internal.runtime.PrivilegeHandshakeProvider"
+            android:authorities="${applicationId}.privilege.handshake"
+            android:exported="false"
+            tools:replace="android:exported" />
+        <service android:name="priv.kit.ui.PrivilegeAdbPairingService" android:enabled="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
@@ -152,6 +162,7 @@
 
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakServicePrivileged"
+            android:enabled="false"
             android:exported="false"
             android:label="@string/privileged_a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
@@ -166,6 +177,7 @@
 
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakServiceCompanion"
+            android:enabled="false"
             android:exported="false"
             android:label="@string/companion_a11y_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

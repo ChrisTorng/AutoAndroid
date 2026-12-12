@@ -489,6 +489,9 @@ object SubscriptionRepository {
 
     suspend fun refresh(id: Long? = null): SubscriptionResult =
         withContext(Dispatchers.IO) {
+            if (!AutoAndroidRuleFormat.remoteSubscriptionsAllowed) {
+                return@withContext SubscriptionResult.Success()
+            }
             if (snapshotFlow.value is Loadable.Loading) {
                 return@withContext SubscriptionResult.Busy
             }

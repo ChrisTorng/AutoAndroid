@@ -112,6 +112,7 @@ suspend fun recoverPrivilegeContext() {
 }
 
 fun initPrivilege() {
+    if (!li.gkd.app.policy.AutoAndroidPolicy.privilegedServicesAllowed) return
     PrivilegeOwnerLifecycle.initialize()
 
     appScope.launchLogged(Dispatchers.IO) {

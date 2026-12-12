@@ -21,7 +21,8 @@ data class AppMeta(
         get() = channel == "gkd"
 
     val updateEnabled
-        get() = isGkdChannel
+        get() = isGkdChannel && appId != "tw.idv.christorng.autoandroid" &&
+            appId != "tw.idv.christorng.autoandroid.debug"
 
     val isBeta
         get() = versionName.contains("beta")

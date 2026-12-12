@@ -65,7 +65,7 @@ private object A11yEventNodeAdapter : NodeAdapter<AccessibilityEvent>() {
 }
 
 fun captureScreenshotOnEvent(event: AccessibilityEvent) {
-    if (!settings.value.captureScreenshot) return
+    if (!li.gkd.app.policy.AutoAndroidPolicy.snapshotsAllowed || !settings.value.captureScreenshot) return
     if (SnapshotCaptureHost.isCapturing) return
     if (event.packageName != settings.value.screenshotTargetAppId) return
     if (tempEventSelector.first != settings.value.screenshotEventSelector) {
@@ -103,6 +103,7 @@ private fun createVolumeReceiver() =
     }
 
 fun initVolumeSnapshotTrigger() {
+    if (!li.gkd.app.policy.AutoAndroidPolicy.snapshotsAllowed) return
     var captureVolumeReceiver: BroadcastReceiver? = null
     val changeRegister: (Boolean) -> Unit = {
         captureVolumeReceiver?.let(app::unregisterReceiver)
