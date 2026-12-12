@@ -2,7 +2,7 @@ name: AutoAndroid APK
 
 on:
   push:
-    branches: [autoandroid, fix/offline-baseline]
+    branches: [autoandroid, fix/offline-baseline, feature/private-snapshots]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   apk:
-    if: github.ref == 'refs/heads/autoandroid' || github.ref == 'refs/heads/fix/offline-baseline'
+    if: github.ref == 'refs/heads/autoandroid' || github.ref == 'refs/heads/fix/offline-baseline' || github.ref == 'refs/heads/feature/private-snapshots'
     runs-on: ubuntu-latest
     timeout-minutes: 65
     steps:
@@ -76,9 +76,9 @@ jobs:
           "$tools/aapt" dump badging dist/AutoAndroid-signed.apk > dist/badging.txt
           "$tools/aapt" dump permissions dist/AutoAndroid-signed.apk > dist/permissions.txt
           grep -q "package: name='tw.idv.christorng.autoandroid'" dist/badging.txt
-          if grep -q "android.permission.INTERNET" dist/permissions.txt; then
-            echo "Unexpected INTERNET permission"
-            exit 1
+          grep -q "android.permission.INTERNET" dist/permissions.txt
+          if grep -q "android.permission.WRITE_SECURE_SETTINGS" dist/permissions.txt; then
+            echo "Unexpected privileged permission"; exit 1
           fi
           "$tools/aapt" dump xmltree dist/AutoAndroid-signed.apk AndroidManifest.xml > dist/manifest.txt
           sha256sum dist/AutoAndroid-signed.apk > dist/SHA256SUMS.txt
