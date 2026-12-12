@@ -13,6 +13,16 @@ Keep upstream module names and Kotlin packages intact where practical. Keep GPL-
 - Disable declared screenshot, debug HTTP and external snapshot services and their tiles. Internal call sites and menus still need cleanup and testing.
 - Make status, debug and exposed snapshot services non-exported. Do not expose new external automation APIs.
 
+## Recovery strategy (2026-12-12)
+
+The `1cdd03e` device build produced repeated `SecurityException: Permission denied (missing INTERNET permission?)` on Android 16. The exact failing call is not confirmed without the complete stack trace. Do not restore INTERNET merely to suppress it. `NetworkState.android.kt` incorrectly reported network availability and `AppMeta.updateEnabled` still enabled upstream updates. Fix these first, but do not treat them as the complete crash fix.
+
+Rebase the development strategy on an offline, standard-accessibility-only baseline. Keep `main` as the upstream mirror and use `autoandroid` for reviewed downstream patches. Preserve the selector, matching engine, local rule editor and action log; prefer one downstream capability policy and narrow adapters instead of a parallel copy of the app or scattered manifest-only disabling. Preserve the application ID, signing certificate and existing local format. Keep the standard Android user consent flow, without privileged permission grants or bypasses.
+
+The upstream Priv Kit dependency declares INTERNET and includes privileged startup paths; `App.initializeRuntimeComponents()` still initializes privilege and prepares a manual shell script. Audit all startup, lifecycle, provider, service, UI, native and transitive paths before removing or replacing the library. Removing its handshake provider alone also removes initialization of its context, so dependent paths must be adapted together. Disable snapshot capture, external automation and remote imports at capability boundaries, not just their UI. Use truthful, independent accessibility-service identifiers and retain license/attribution.
+
+Release gates: build and verify signed APK manifest; test fresh launch, consent, repeated launch after force-stop, offline local rule editing/matching, service enable/disable, upgrade, and denied unsupported actions on Android 16; inspect logcat for fatal errors and permission violations. Keep this recovery branch experimental and do not distribute as a fixed APK until these pass.
+
 ## Before release
 - Replace upstream branding, icons, URI schemes and any hard-coded component identifiers with independent identifiers; preserve legal attribution. Audit standard accessibility service identity and settings without attempting to hide the service from Android or security tools.
 - Remove unsupported snapshot, remote subscription, upload, external start, privileged shell/root and Shizuku paths at the capability boundary as well as UI. Verify internal screenshot callbacks cannot run and no external callers can trigger actions. Keep transient accessibility tree inspection for local rule authoring, without persistent snapshots.
