@@ -40,6 +40,7 @@ object PrivilegeOwnerLifecycle {
     }
 
     private fun applyConfiguration() {
+        if (!li.gkd.app.policy.AutoAndroidPolicy.privilegedServicesAllowed) return
         PrivilegeConfig.configure(
             followDeathDelayMillis = FOLLOW_DEATH_DELAY_MILLIS,
             // Only the install-success callback may relaunch the app during an update.
@@ -55,6 +56,7 @@ object PrivilegeOwnerLifecycle {
     }
 
     fun prepareAppRestart() {
+        if (!li.gkd.app.policy.AutoAndroidPolicy.privilegedServicesAllowed) return
         runCatching {
             Privilege.prepareOwnerRestart(APP_RESTART_PASSIVE_TIMEOUT_MILLIS)
         }

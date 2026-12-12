@@ -265,6 +265,7 @@ object SnapshotCaptureHost {
     suspend fun capture(
         forcedCropStatusBar: Boolean = false,
     ): SnapshotCaptureOutcome<ComplexSnapshot> {
+        check(li.gkd.app.policy.AutoAndroidPolicy.snapshotsAllowed) { "Snapshot capture is disabled in AutoAndroid" }
         val service =
             AndroidAutomationSessions.service
                 ?: throw InspectionException(InspectionFailure.AccessibilityAuthorizationRequired)

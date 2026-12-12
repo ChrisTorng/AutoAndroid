@@ -16,6 +16,9 @@ enum class PrivilegeServiceStatus {
 }
 
 val privilegeServiceStatusFlow by lazy {
+    if (!li.gkd.app.policy.AutoAndroidPolicy.privilegedServicesAllowed) {
+        return@lazy kotlinx.coroutines.flow.MutableStateFlow(PrivilegeServiceStatus.Disconnected)
+    }
     val serverState = Privilege.serverState
     val desiredEnabled = PrivilegeUi.desiredEnabled
     val resolve = { connected: Boolean, desired: Boolean ->

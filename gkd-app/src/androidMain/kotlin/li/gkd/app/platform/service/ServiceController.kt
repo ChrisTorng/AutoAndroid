@@ -10,14 +10,14 @@ import li.gkd.app.settings.SettingsRepository
 object ServiceController {
     fun setDebugEnabled(enabled: Boolean) =
         setEnabled(
-            enabled = enabled,
+            enabled = enabled && li.gkd.app.policy.AutoAndroidPolicy.networkAllowed,
             start = DebugService::start,
             stop = DebugService::stop,
         )
 
     fun setSnapshotButtonEnabled(enabled: Boolean) =
         setEnabled(
-            enabled = enabled,
+            enabled = enabled && li.gkd.app.policy.AutoAndroidPolicy.snapshotsAllowed,
             start = ButtonService::start,
             stop = ButtonService::stop,
         )

@@ -6,7 +6,7 @@ import java.net.ServerSocket
 
 object NetworkAddresses {
     fun localIpv4Addresses(): List<String> =
-        NetworkInterface.getNetworkInterfaces()
+        if (!isNetworkRequestAllowed()) emptyList() else NetworkInterface.getNetworkInterfaces()
             .asSequence()
             .flatMap { it.inetAddresses.asSequence() }
             .filter { it.isSiteLocalAddress && it is Inet4Address }
@@ -14,7 +14,7 @@ object NetworkAddresses {
             .toList()
 
     fun isPortAvailable(port: Int): Boolean =
-        try {
+        if (!isNetworkRequestAllowed()) false else try {
             ServerSocket(port).use { true }
         } catch (_: Exception) {
             false

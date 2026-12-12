@@ -50,12 +50,8 @@ import li.gkd.app.platform.lifecycle.MainActivityVisibility
 import li.gkd.app.platform.lifecycle.RuntimeStateSynchronizer
 import li.gkd.app.platform.overlay.KeepAliveOverlayCoordinator
 import li.gkd.app.priv.PrivilegeOwnerLifecycle
-import li.gkd.app.priv.gkdPrivilegeUiConfig
-import li.gkd.app.priv.initPrivilege
-import li.gkd.app.priv.requestPrivilegeRecovery
 import li.gkd.app.service.clearDebugSubscription
 import li.gkd.app.settings.syncSystemLanguage
-import li.gkd.app.snapshot.initVolumeSnapshotTrigger
 import li.gkd.app.subscription.SubscriptionDefaults
 import li.gkd.app.subscription.SubscriptionRepository
 import li.gkd.app.util.AndroidStorage
@@ -66,7 +62,6 @@ import li.gkd.app.util.launchLogged
 import li.gkd.db.Db
 import li.gkd.db.initialize
 import org.lsposed.hiddenapibypass.HiddenApiBypass
-import priv.kit.ui.PrivilegeUi
 
 val appScope by lazy { MainScope() }
 
@@ -309,13 +304,7 @@ class App : Application() {
         NotificationChannels.initialize()
         PackageAppCatalog.initialize()
         initMatchingRuleObservers()
-        initVolumeSnapshotTrigger()
         initScreenEvents()
-        initPrivilege()
-        appScope.launchLogged(Dispatchers.IO) {
-            PrivilegeUi.prepareExternalShellScript(gkdPrivilegeUiConfig.manualShellScriptPath)
-        }
-        requestPrivilegeRecovery()
         appScope.launchLogged(Dispatchers.IO) {
             SubscriptionRepository.initialize(SubscriptionDefaults.fromResources())
             clearDebugSubscription()

@@ -17,7 +17,8 @@ fun requestPrivilegeRecovery() {
     appScope.launchLogged(Dispatchers.IO) { recoverPrivilege() }
 }
 
-suspend fun recoverPrivilege(ignoreCooldown: Boolean = false) = recoveryMutex.withLock {
+suspend fun recoverPrivilege(ignoreCooldown: Boolean = false): priv.kit.core.PrivilegeServerInfo? = recoveryMutex.withLock {
+    if (!li.gkd.app.policy.AutoAndroidPolicy.privilegedServicesAllowed) return@withLock null
     Privilege.serverState.value?.let {
         return@withLock it
     }
