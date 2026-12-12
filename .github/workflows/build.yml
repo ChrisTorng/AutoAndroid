@@ -70,7 +70,7 @@ jobs:
             tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)")
           fi
           "$tools/apksigner" verify --verbose --print-certs dist/AutoAndroid-signed.apk | tee dist/signature.txt
-          CERT=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?) certificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\4/p' dist/signature.txt | tr '[:upper:]' '[:lower:]' | sort -u)
+          CERT=$(sed -nE 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?):? certificate SHA-256 digest: ([0-9a-fA-F]{64})[[:space:]]*$/\4/p' dist/signature.txt | tr '[:upper:]' '[:lower:]' | sort -u)
           [[ "$CERT" == "${EXPECTED_CERT,,}" ]] || { echo "::error::APK signing certificate mismatch"; exit 1; }
           printf '%s\n' "$CERT" > dist/SIGNING-CERT-SHA256.txt
           "$tools/aapt" dump badging dist/AutoAndroid-signed.apk > dist/badging.txt
