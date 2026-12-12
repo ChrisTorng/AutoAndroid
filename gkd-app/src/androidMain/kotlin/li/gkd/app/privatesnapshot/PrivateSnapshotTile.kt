@@ -89,16 +89,16 @@ class PrivateSnapshotTile : TileService() {
                     null
                 } ?: error("No foreground app")
                 val appId = root.packageName?.toString() ?: error("No app")
-                val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+                val keyguard = requireNotNull(context.getSystemService(android.app.KeyguardManager::class.java))
                 check(!keyguard.isKeyguardLocked && A11yService.instance === service)
                 val activityId = currentTopActivity.activityId
-                val nodes = withContext(Dispatchers.IO) { captureNodeInfoList(root) }
+                val nodes = withContext(Dispatchers.IO) { captureNodeInfoList(root).take(5000) }
                 check(nodes.isNotEmpty())
                 val serialized = Json.encodeToString(nodes)
                 check(serialized.toByteArray(Charsets.UTF_8).size <= 3 * 1024 * 1024)
                 check(AndroidAutomationSessions.getRoot(service)?.packageName?.toString() == appId && !keyguard.isKeyguardLocked)
                 // Only the standard Android screenshot API; never privileged or MediaProjection fallback.
-                val screenshot = if (nodes.any { it.attr.editable }) null else withTimeoutOrNull(1800) { service.screenshot() }
+                val screenshot = if (nodes.any { it.attr.editable }) null else try { withTimeoutOrNull(1800) { service.screenshot() } } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
                 val image = screenshot?.let { bitmap ->
                     try {
                         withContext(Dispatchers.Default) {
@@ -123,7 +123,7 @@ class PrivateSnapshotTile : TileService() {
                         check(tmp.renameTo(record))
                     } catch (e: Exception) { tmp.delete(); PrivateSnapshotStorage.delete(record); throw e }
                 }
-                val manager = context.getSystemService(NotificationManager::class.java)
+                val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
                 if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel("private_snapshot","Private snapshots",NotificationManager.IMPORTANCE_DEFAULT))
                 @Suppress("DEPRECATION")
                 val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context,"private_snapshot") else Notification.Builder(context)

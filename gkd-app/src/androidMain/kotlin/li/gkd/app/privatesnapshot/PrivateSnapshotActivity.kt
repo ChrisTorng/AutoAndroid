@@ -27,6 +27,8 @@ class PrivateSnapshotActivity : Activity() {
     private var current: File?=null
     private var data: JSONObject?=null
     private var busy=false
+    private var previewPage=0
+    private val pageSize=100
     private val uploads get()=getSharedPreferences("private_snapshot_uploads",MODE_PRIVATE)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +62,10 @@ class PrivateSnapshotActivity : Activity() {
         }
         button("Refresh snapshots") { if(!busy)reload() }
         image=ImageView(this).apply { adjustViewBounds=true; maxHeight=650 }; panel.addView(image)
+        val pages=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL }
+        pages.addView(Button(this).apply { text="Previous nodes";setOnClickListener{if(previewPage>0){previewPage--;renderPreview()}} },LinearLayout.LayoutParams(0,-2,1f))
+        pages.addView(Button(this).apply { text="Next nodes";setOnClickListener{if((previewPage+1)*pageSize<(data?.optJSONArray("nodes")?.length()?:0)){previewPage++;renderPreview()}} },LinearLayout.LayoutParams(0,-2,1f))
+        panel.addView(pages)
         preview=TextView(this).apply { textSize=12f; setTextIsSelectable(true) }; panel.addView(preview)
         selection.onItemSelectedListener=object: android.widget.AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) { show(null) }
@@ -84,24 +90,30 @@ class PrivateSnapshotActivity : Activity() {
         val img=f?.let{PrivateSnapshotStorage.image(it)}
         includeImage.isEnabled=img?.isFile==true
         if(img?.isFile==true) image.setImageBitmap(BitmapFactory.decodeFile(img.absolutePath))
+        previewPage=0
+        renderPreview()
+    }
+    private fun renderPreview(){
+        val f=current
         val d=data
         preview.text=if(d==null) "No snapshots. Add the Capture Private Snapshot tile and tap it while viewing an app." else {
             val nodes=d.optJSONArray("nodes")?:JSONArray()
             buildString {
-                append(d.optString("appId")).append(" — ").append(nodes.length()).append(" nodes\n")
+                append(d.optString("appId")).append(" — ").append(nodes.length()).append(" nodes; page ").append(previewPage+1).append("/").append(maxOf(1,(nodes.length()+pageSize-1)/pageSize)).append("\n")
                 val uploaded=f?.let{uploads.getString(it.name,null)}
                 if(uploaded!=null)append("Remote snapshot: ").append(uploaded).append("\n")
-                for(i in 0 until minOf(nodes.length(),500)){
+                for(i in previewPage*pageSize until minOf(nodes.length(),(previewPage+1)*pageSize)){
                     val n=nodes.optJSONObject(i)?:continue; val a=n.optJSONObject("attr")?:continue
                     append(" ".repeat(a.optInt("depth").coerceIn(0,16))).append("#").append(n.optInt("id")).append(" ").append(a.optString("name")).append(" ").append(a.optString("vid")).append(" ").append(a.optString("text")).append(" ").append(a.optString("desc")).append("\n")
                 }
-                if(nodes.length()>500)append("Preview limited to 500 nodes; upload includes all captured nodes.")
+                append("Use Previous/Next nodes to review the entire tree.")
             }
         }
     }
     private fun confirmUpload(){
         val f=current ?: return
         val original=data ?: return
+        if(uploads.contains(f.name)){status.text="Delete the previous remote copy before uploading again.";return}
         val terms=redact.text.toString().lineSequence().map{it.trim()}.filter{it.isNotEmpty()}.toList()
         val wantImage=includeImage.isChecked
         if(wantImage&&terms.isNotEmpty()){status.text="Text redaction does not redact images. Uncheck screenshot before uploading.";return}
