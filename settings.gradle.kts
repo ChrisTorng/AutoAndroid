@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NexFlow"
+rootProject.name = "AutoAndroid Next"
 include(":app")
 include(":core:automation")
 include(":core:flow-schema")

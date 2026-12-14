@@ -64,11 +64,6 @@ import com.nexflow.ui.logs.RunDetailScreen
 import com.nexflow.ui.logs.RunDetailViewModel
 import com.nexflow.ui.settings.AiSettingsScreen
 import com.nexflow.ui.settings.SettingsScreen
-import com.nexflow.ui.store.StoreDetailScreen
-import com.nexflow.ui.store.StoreDetailViewModel
-import com.nexflow.ui.store.StoreScreen
-import com.nexflow.ui.store.StoreSubmitScreen
-import com.nexflow.ui.store.StoreSubmitViewModel
 
 sealed class Screen(
     val route: String,
@@ -86,7 +81,6 @@ val bottomNavScreens = listOf(Screen.Flows, Screen.Logs, Screen.Settings)
 /** Route pattern — `flowId` is optional and only set by a flow's "edit with Gemini" button. */
 private const val AI_CHAT_ROUTE = "ai_chat?flowId={flowId}"
 private const val AI_SETTINGS_ROUTE = "ai_settings"
-private const val STORE_ROUTE = "store"
 
 /**
  * A flow's detail screen, optionally opening one item's settings on arrival — how the import
@@ -163,25 +157,6 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
             FlowsScreen(
                 onFlowClick = { flowId, focusItemId -> navController.navigate(flowRoute(flowId, focusItemId)) },
                 onAiClick = { navController.navigate("ai_chat") },
-                onStoreClick = { navController.navigate(STORE_ROUTE) },
-            )
-        }
-        composable(STORE_ROUTE) {
-            StoreScreen(
-                onBack = { navController.popBackStack() },
-                onFlowClick = { slug -> navController.navigate("$STORE_ROUTE/$slug") },
-            )
-        }
-        composable("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") {
-            StoreDetailScreen(
-                onBack = { navController.popBackStack() },
-                // Straight to the new flow. The store page is dropped from the stack, so Back goes to
-                // the store list rather than a page whose Install button would add another copy.
-                onInstalled = { flowId ->
-                    navController.navigate(flowRoute(flowId, focusItemId = null)) {
-                        popUpTo("$STORE_ROUTE/{${StoreDetailViewModel.ARG_SLUG}}") { inclusive = true }
-                    }
-                },
             )
         }
         composable(Screen.Logs.route) {
@@ -216,14 +191,7 @@ fun NexFlowNavHost(navController: NavHostController, modifier: Modifier = Modifi
                 },
                 // The original stays on the back stack, so Back from a copy returns to it.
                 onOpenFlow = { flowId -> navController.navigate(flowRoute(flowId, focusItemId = null)) },
-                onSubmitToStore = {
-                    val flowId = entry.arguments?.getString("flowId") ?: return@FlowDetailScreen
-                    navController.navigate("flows/$flowId/submit")
-                },
             )
-        }
-        composable("flows/{${StoreSubmitViewModel.ARG_FLOW_ID}}/submit") {
-            StoreSubmitScreen(onBack = { navController.popBackStack() })
         }
         composable("about") {
             AboutScreen(onBack = { navController.popBackStack() })

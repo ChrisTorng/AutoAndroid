@@ -167,17 +167,6 @@ class FlowRecorder @Inject constructor(
     fun record(service: AccessibilityService, event: AccessibilityEvent) {
         if (!mutableState.value.recording || connection !== service) return
         val pkg = event.packageName?.toString() ?: return
-        if (BuildConfig.DEBUG && event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
-        ) {
-            // Content changes are left out: they fill the log buffer within seconds.
-            val node = event.source
-            val bounds = node?.let { android.graphics.Rect().also(it::getBoundsInScreen) }
-            Log.d(TAG, "event ${AccessibilityEvent.eventTypeToString(event.eventType)} pkg=$pkg " +
-                "class=${event.className} source=${node?.viewIdResourceName ?: (node != null)} bounds=$bounds " +
-                "children=${node?.childCount} labels=${node?.let { rowLabels(it, 3) }} " +
-                "text=${event.text} ignored=${pkg in ignored}")
-        }
         if (pkg in ignored) {
             // The home screen, recents and the system UI are not recorded, but passing through
             // them is how the user got to another app. NexFlow's own overlay does not count.

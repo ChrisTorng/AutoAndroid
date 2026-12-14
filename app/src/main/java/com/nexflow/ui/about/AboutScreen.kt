@@ -76,8 +76,8 @@ import com.nexflow.ui.common.SettingsTopAppBar
 private const val DEVELOPER_AVATAR_URL = "https://avatars.githubusercontent.com/u/48749140"
 
 // blob/master, not main: the default branch is master, and a main link 404s.
-private const val TERMS_URL = "https://github.com/ADSFAaron/NexFlow/blob/master/TERMS.md"
-private const val PRIVACY_URL = "https://github.com/ADSFAaron/NexFlow/blob/master/PRIVACY.md"
+private const val TERMS_URL = "https://github.com/ChrisTorng/NexFlow/blob/master/TERMS.md"
+private const val PRIVACY_URL = "https://github.com/ChrisTorng/NexFlow/blob/master/PRIVACY.md"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -134,7 +134,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "NexFlow",
+                        text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -162,7 +162,7 @@ fun AboutScreen(onBack: () -> Unit) {
                             context.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    "https://github.com/ADSFAaron/NexFlow".toUri(),
+                                    "https://github.com/ChrisTorng/NexFlow".toUri(),
                                 ),
                             )
                         },
@@ -174,7 +174,7 @@ fun AboutScreen(onBack: () -> Unit) {
                             context.startActivity(
                                 Intent(
                                     Intent.ACTION_VIEW,
-                                    "https://github.com/ADSFAaron/NexFlow/issues".toUri(),
+                                    "https://github.com/ChrisTorng/NexFlow/issues".toUri(),
                                 ),
                             )
                         },

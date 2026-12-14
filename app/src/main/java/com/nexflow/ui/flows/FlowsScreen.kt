@@ -185,7 +185,7 @@ fun FlowsScreen(
     /** [focusItemId] opens that trigger/condition/action's settings on arrival. */
     onFlowClick: (flowId: String, focusItemId: String?) -> Unit = { _, _ -> },
     onAiClick: () -> Unit = {},
-    onStoreClick: () -> Unit = {},
+    onStoreClick: (() -> Unit)? = null,
 ) {
     val flows by vm.flows.collectAsState()
     val flowsLoaded by vm.loaded.collectAsState()
@@ -603,14 +603,16 @@ fun FlowsScreen(
                 }
             },
         ) {
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    onStoreClick()
-                },
-                text = { Text(stringResource(R.string.store_open)) },
-                icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
-            )
+            if (onStoreClick != null) {
+                FloatingActionButtonMenuItem(
+                    onClick = {
+                        fabMenuExpanded = false
+                        onStoreClick()
+                    },
+                    text = { Text(stringResource(R.string.store_open)) },
+                    icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
+                )
+            }
             FloatingActionButtonMenuItem(
                 onClick = {
                     fabMenuExpanded = false

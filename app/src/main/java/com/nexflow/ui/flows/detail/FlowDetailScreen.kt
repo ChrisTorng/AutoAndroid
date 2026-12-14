@@ -271,7 +271,7 @@ fun FlowDetailScreen(
     onBack: () -> Unit,
     onEditWithAi: () -> Unit = {},
     onOpenFlow: (String) -> Unit = {},
-    onSubmitToStore: () -> Unit = {},
+    onSubmitToStore: (() -> Unit)? = null,
 ) {
     val flow by vm.flow.collectAsState()
 
@@ -306,7 +306,7 @@ private fun FlowDetailContent(
     vm: FlowDetailViewModel,
     onBack: () -> Unit,
     onEditWithAi: () -> Unit,
-    onSubmitToStore: () -> Unit,
+    onSubmitToStore: (() -> Unit)?,
 ) {
     val locallyRunning by vm.isRunning.collectAsState()
     val legacyActionId by vm.currentActionId.collectAsState()
@@ -649,7 +649,7 @@ private fun FlowDetailContent(
                             },
                         )
                         // Only v1 flows: the store takes nothing else (docs/flow-store/DESIGN.md).
-                        if (f.schemaVersion == 1) {
+                        if (f.schemaVersion == 1 && onSubmitToStore != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.store_submit_title)) },
                                 leadingIcon = { Icon(Icons.Outlined.Publish, contentDescription = null) },

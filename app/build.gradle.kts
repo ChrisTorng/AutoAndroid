@@ -27,7 +27,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.adsf.nexflow"
+        applicationId = "tw.idv.christorng.autoandroid.next"
         minSdk = 30
         targetSdk = 37
         versionCode = 17
@@ -65,7 +65,7 @@ android {
         debug {
             if (physicalUiTest) {
                 applicationIdSuffix = ".uitest"
-                manifestPlaceholders["nexflowAppLabel"] = "NexFlow UI Test"
+                manifestPlaceholders["nexflowAppLabel"] = "AutoAndroid Next UI Test"
             }
         }
         release {
