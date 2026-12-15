@@ -1,0 +1,52 @@
+name: NexFlow documentation mirror
+
+on:
+  push:
+    branches: [autoandroid-build]
+    paths:
+      - '.github/workflows/autoandroid-docs.yml'
+      - 'autoandroid-tools/render_docs.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: autoandroid-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: master
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Render original upstream docs with attribution
+        run: |
+          python -m pip install 'Markdown==3.9' 'beautifulsoup4==4.13.4'
+          python autoandroid-tools/render_docs.py source site
+          test -s site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
