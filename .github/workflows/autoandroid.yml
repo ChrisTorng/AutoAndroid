@@ -1,0 +1,148 @@
+name: AutoAndroid signed APKs
+
+on:
+  push:
+    branches: [autoandroid-build]
+    paths: ['.github/workflows/autoandroid.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autoandroid-signed-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - channel: stable
+            source: 8e64545bf5af8fdeb4dbb4d9875f5f819d6fe9b5
+            version_code: 10001
+            tag: autoandroid-1.9.0
+          - channel: preview
+            source: 39595805caef76396dc2456f1f3e42d4ffb5e9d5
+            version_code: 10002
+            tag: autoandroid-1.9.0-preview.1
+    steps:
+      - name: Check signing configuration
+        env:
+          KEYSTORE: ${{ secrets.AUTOANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.AUTOANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AUTOANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.AUTOANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for var in KEYSTORE STORE_PASS KEY_ALIAS KEY_PASS; do
+            if [[ -z "${!var}" ]]; then
+              echo "::error::Configure the four AUTOANDROID signing secrets before building."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.source }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platforms;android-37.0 build-tools;37.0.0 ndk;28.2.13676358'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify upstream tests
+        working-directory: source
+        run: |
+          ./gradlew :app:testGithubDebugUnitTest :core:automation:test :core:flow-schema:test :core:macrodroid-compat:test :core:flow-store-tools:test
+      - name: Apply only installation identity and version code
+        working-directory: source
+        env:
+          VERSION_CODE: ${{ matrix.version_code }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          p = Path('app/build.gradle.kts')
+          s = p.read_text()
+          for pattern, value in [
+              (r'applicationId = "com\.adsf\.nexflow"', 'applicationId = "tw.idv.christorng.autoandroid.next"'),
+              (r'(?m)^(\s*versionCode = )\d+', r'\g<1>' + os.environ['VERSION_CODE']),
+          ]:
+              s, n = re.subn(pattern, value, s)
+              assert n == 1, (pattern, n)
+          p.write_text(s)
+          p = Path('app/src/main/res/values/strings.xml')
+          s = p.read_text()
+          s, n = re.subn(r'(<string name="app_name"[^>]*>)NexFlow(</string>)', r'\1AutoAndroid\2', s)
+          assert n == 1
+          p.write_text(s)
+          PY
+          git diff --check
+          git diff
+      - name: Restore private release signing key
+        working-directory: source
+        env:
+          KEYSTORE: ${{ secrets.AUTOANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.AUTOANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.AUTOANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.AUTOANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/autoandroid.jks"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          def escape(s):
+              return ''.join('\\u%04x' % ord(c) if ord(c) < 32 or ord(c) > 126 else '\\'+c if c in '\\ =:#!' else c for c in s)
+          values = dict(storeFile=os.environ['RUNNER_TEMP']+'/autoandroid.jks',storePassword=os.environ['STORE_PASS'],keyAlias=os.environ['KEY_ALIAS'],keyPassword=os.environ['KEY_PASS'])
+          Path('app/keystore.properties').write_text(''.join(k+'='+escape(v)+'\n' for k,v in values.items()))
+          PY
+      - name: Build signed APK
+        working-directory: source
+        run: ./gradlew :app:assembleGithubRelease
+      - name: Remove signing material
+        if: always()
+        run: rm -f source/app/keystore.properties "$RUNNER_TEMP/autoandroid.jks"
+      - name: Verify package, version and certificate
+        env:
+          TAG: ${{ matrix.tag }}
+          VERSION_CODE: ${{ matrix.version_code }}
+          SOURCE_SHA: ${{ matrix.source }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk=$(find source/app/build/outputs/apk/github/release -name '*.apk' -print -quit)
+          test -n "$apk"
+          cp "$apk" "dist/$TAG.apk"
+          apksigner="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          "$apksigner" verify --verbose --print-certs "dist/$TAG.apk" | tee "dist/$TAG.signing.txt"
+          "$aapt" dump badging "dist/$TAG.apk" > dist/badging.txt
+          grep -F "name='tw.idv.christorng.autoandroid.next'" dist/badging.txt
+          grep -F "versionCode='$VERSION_CODE'" dist/badging.txt
+          (cd dist && sha256sum "$TAG.apk" > "$TAG.apk.sha256")
+          printf 'Upstream source: %s\nApplication ID: tw.idv.christorng.autoandroid.next\nVersion code: %s\n' "$SOURCE_SHA" "$VERSION_CODE" > "dist/$TAG.source.txt"
+          cat "dist/$TAG.source.txt" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ matrix.tag }}
+          SOURCE_SHA: ${{ matrix.source }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release already exists; not overwriting signed artifacts."
+            exit 0
+          fi
+          args=(--latest=false)
+          if [[ "$CHANNEL" == preview ]]; then args+=(--prerelease); else args=(--latest); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "AutoAndroid $CHANNEL ($TAG)" --notes "Unofficial NexFlow build. Upstream source: $SOURCE_SHA. Only installation identity, display name and version code are changed at build time. Not an upstream-signed APK. Export flows before switching channels." "${args[@]}" "dist/$TAG.apk" "dist/$TAG.apk.sha256" "dist/$TAG.signing.txt" "dist/$TAG.source.txt"
