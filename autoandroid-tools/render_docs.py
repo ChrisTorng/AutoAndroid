@@ -1,7 +1,7 @@
 """Render an attributed, static mirror of upstream NexFlow documentation."""
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit, urlunsplit, unquote, quote
-import html, os, posixpath, shutil, subprocess, sys
+import html, os, posixpath, re, shutil, subprocess, sys
 import markdown
 from markdown.extensions.toc import slugify_unicode
 from bs4 import BeautifulSoup
@@ -24,7 +24,7 @@ for p in (src / "docs").rglob("*"):
         shutil.copyfile(p, dest)
         assets.add(rel)
 
-style = """*{box-sizing:border-box}html{color-scheme:light dark}body{font:16px/1.65 system-ui,sans-serif;margin:0}main,header>div{max-width:1050px;margin:auto;padding:20px}header{border-bottom:1px solid #8885}header a{margin-right:14px}a{color:LinkText}img{max-width:100%;height:auto}pre{overflow:auto;background:#8882;padding:14px;border-radius:6px}code{overflow-wrap:anywhere}table{display:block;overflow:auto;border-collapse:collapse}td,th{border:1px solid #8886;padding:7px}blockquote{border-left:3px solid #888;padding-left:12px;margin-left:0}footer{border-top:1px solid #8885;padding-top:12px;font-size:14px}nav{display:flex;flex-wrap:wrap;gap:8px}h1,h2,h3{line-height:1.3;overflow-wrap:anywhere}"""
+style = """*{box-sizing:border-box}html{color-scheme:light dark}body{font:16px/1.65 system-ui,sans-serif;margin:0}main,header>div{max-width:1050px;margin:auto;padding:20px}header{border-bottom:1px solid #8885}header a{margin-right:14px}a{color:LinkText}img{max-width:100%;height:auto}pre{overflow:auto;background:#8882;padding:14px;border-radius:6px}code{overflow-wrap:anywhere}table{display:block;overflow:auto;border-collapse:collapse}details{margin:12px 0;padding:10px 14px;border:1px solid #8885;border-radius:6px}summary{cursor:pointer}div[align=center] p{margin:12px 0}div[align=center] img{vertical-align:middle}td,th{border:1px solid #8886;padding:7px}blockquote{border-left:3px solid #888;padding-left:12px;margin-left:0}footer{border-top:1px solid #8885;padding-top:12px;font-size:14px}nav{display:flex;flex-wrap:wrap;gap:8px}h1,h2,h3{line-height:1.3;overflow-wrap:anywhere}"""
 (out / "style.css").write_text(style, encoding="utf-8")
 def local_link(from_page, target):
     return posixpath.relpath(target, posixpath.dirname(from_page) or ".")
@@ -52,8 +52,19 @@ def template(title, body, dest):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)} | NexFlow docs / AutoAndroid</title><link rel="stylesheet" href="{css}"></head><body><header><div><strong>NexFlow documentation</strong> · AutoAndroid mirror<br><nav><a href="{home}">Index</a><a href="{en}">English</a><a href="{zh}">繁體中文</a><a href="{mirror}/releases">AutoAndroid releases</a><a href="{origin}">Original NexFlow</a></nav></div></header><main>{body}<footer>Unofficial documentation mirror. Original NexFlow contributors retain attribution; Apache-2.0. Source <a href="{origin}/tree/{sha}">{sha[:12]}</a>. AutoAndroid builds are independently signed. <a href="{'../' * dest.count('/')}LICENSE">License</a> · <a href="{'../' * dest.count('/')}NOTICE">Notice</a></footer></main></body></html>"""
 for name, dest in pages.items():
     raw = (src / name).read_text(encoding="utf-8")
+    # GitHub renders Markdown within centered divs and collapsible details.
+    # Python-Markdown requires explicit opt-in for each such HTML block.
+    raw = re.sub(r'(?im)^([ \t]*<(?:div|details)\b)([^>]*)(>)',
+                 lambda m: m[0] if re.search(r'\bmarkdown\s*=', m[2]) else m[1] + m[2] + ' markdown="1"' + m[3], raw)
     rendered = markdown.markdown(raw, extensions=["extra", "toc", "sane_lists"], extension_configs={"toc": {"slugify": slugify_unicode}})
     soup = BeautifulSoup(rendered, "html.parser")
+    if name in ("README.md", "README.en.md"):
+        assert soup.find("h1", string="NexFlow"), f"{name}: title did not render"
+        assert soup.find("img", alt="Platform"), f"{name}: Markdown badges did not render"
+        assert soup.find("strong"), f"{name}: emphasis did not render"
+        assert not soup.find(string=lambda t: t and "[![Platform]" in t), f"{name}: raw Markdown leaked"
+        for details in soup.find_all("details"):
+            assert not details.find(string=lambda t: t and "|:---:" in t), f"{name}: raw table inside details"
     for el in soup.find_all(["a", "img"]):
         attr = "href" if el.name == "a" else "src"
         if el.get(attr):
