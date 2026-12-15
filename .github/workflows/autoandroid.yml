@@ -129,7 +129,7 @@ jobs:
           grep -F "name='tw.idv.christorng.autoandroid.next'" dist/badging.txt
           grep -F "versionCode='$VERSION_CODE'" dist/badging.txt
           (cd dist && sha256sum "$TAG.apk" > "$TAG.apk.sha256")
-          printf 'Upstream source: %s\nApplication ID: tw.idv.christorng.autoandroid.next\nVersion code: %s\n' "$SOURCE_SHA" "$VERSION_CODE" > "dist/$TAG.source.txt"
+          printf 'Upstream source: %s\nApplication ID: tw.idv.christorng.autoandroid.next\nVersion code: %s\nBuild workflow revision: %s\n' "$SOURCE_SHA" "$VERSION_CODE" "$GITHUB_SHA" > "dist/$TAG.source.txt"
           cat "dist/$TAG.source.txt" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish immutable release
         env:
@@ -143,6 +143,5 @@ jobs:
             echo "::notice::Release already exists; not overwriting signed artifacts."
             exit 0
           fi
-          args=(--latest=false)
-          if [[ "$CHANNEL" == preview ]]; then args+=(--prerelease); else args=(--latest); fi
+          if [[ "$CHANNEL" == preview ]]; then args=(--latest=false --prerelease); else args=(--latest); fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title "AutoAndroid $CHANNEL ($TAG)" --notes "Unofficial NexFlow build. Upstream source: $SOURCE_SHA. Only installation identity, display name and version code are changed at build time. Not an upstream-signed APK. Export flows before switching channels." "${args[@]}" "dist/$TAG.apk" "dist/$TAG.apk.sha256" "dist/$TAG.signing.txt" "dist/$TAG.source.txt"
