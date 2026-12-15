@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit, urlunsplit, unquote, quote
 import html, os, posixpath, shutil, subprocess, sys
 import markdown
+from markdown.extensions.toc import slugify_unicode
 from bs4 import BeautifulSoup
 
 src, out = map(Path, sys.argv[1:3])
@@ -51,7 +52,7 @@ def template(title, body, dest):
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)} | NexFlow docs / AutoAndroid</title><link rel="stylesheet" href="{css}"></head><body><header><div><strong>NexFlow documentation</strong> · AutoAndroid mirror<br><nav><a href="{home}">Index</a><a href="{en}">English</a><a href="{zh}">繁體中文</a><a href="{mirror}/releases">AutoAndroid releases</a><a href="{origin}">Original NexFlow</a></nav></div></header><main>{body}<footer>Unofficial documentation mirror. Original NexFlow contributors retain attribution; Apache-2.0. Source <a href="{origin}/tree/{sha}">{sha[:12]}</a>. AutoAndroid builds are independently signed. <a href="{'../' * dest.count('/')}LICENSE">License</a> · <a href="{'../' * dest.count('/')}NOTICE">Notice</a></footer></main></body></html>"""
 for name, dest in pages.items():
     raw = (src / name).read_text(encoding="utf-8")
-    rendered = markdown.markdown(raw, extensions=["extra", "toc", "sane_lists"], extension_configs={"toc": {"slugify": markdown.extensions.toc.slugify_unicode}})
+    rendered = markdown.markdown(raw, extensions=["extra", "toc", "sane_lists"], extension_configs={"toc": {"slugify": slugify_unicode}})
     soup = BeautifulSoup(rendered, "html.parser")
     for el in soup.find_all(["a", "img"]):
         attr = "href" if el.name == "a" else "src"
